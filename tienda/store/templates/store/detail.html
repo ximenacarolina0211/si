@@ -1,0 +1,501 @@
+{% extends 'store/base.html' %}
+
+{% block title %}Detalle de Producto - Pastelería Deliciosa{% endblock %}
+
+{% block extra_css %}
+<style>
+    .product-detail {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 3rem;
+        margin-bottom: 3rem;
+    }
+    
+    .product-image-section {
+        background: white;
+        border-radius: 20px;
+        padding: 2rem;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 400px;
+    }
+    
+    .product-image-large {
+        font-size: 8rem;
+        margin-bottom: 1rem;
+        animation: float 3s ease-in-out infinite;
+    }
+    
+    @keyframes float {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-20px); }
+    }
+    
+    .product-info-section {
+        background: white;
+        border-radius: 20px;
+        padding: 2rem;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+    
+    .product-name {
+        font-size: 2.5rem;
+        font-weight: bold;
+        color: #2d3436;
+        margin-bottom: 1rem;
+    }
+    
+    .product-category {
+        display: inline-block;
+        background: linear-gradient(135deg, #74b9ff 0%, #0984e3 100%);
+        color: white;
+        padding: 0.5rem 1rem;
+        border-radius: 20px;
+        font-size: 0.9rem;
+        margin-bottom: 1rem;
+    }
+    
+    .product-price {
+        font-size: 2rem;
+        font-weight: bold;
+        color: #d63031;
+        margin-bottom: 1rem;
+    }
+    
+    .product-stock {
+        font-size: 1.1rem;
+        color: #636e72;
+        margin-bottom: 1rem;
+        padding: 0.5rem;
+        background: #f8f9fa;
+        border-radius: 10px;
+        display: inline-block;
+    }
+    
+    .stock-high { color: #00b894; }
+    .stock-medium { color: #fdcb6e; }
+    .stock-low { color: #d63031; }
+    
+    .product-description {
+        color: #636e72;
+        line-height: 1.8;
+        margin-bottom: 2rem;
+        font-size: 1.1rem;
+    }
+    
+    .quantity-selector {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
+    
+    .quantity-input {
+        display: flex;
+        align-items: center;
+        border: 2px solid #d63031;
+        border-radius: 25px;
+        overflow: hidden;
+    }
+    
+    .quantity-btn {
+        background: #d63031;
+        color: white;
+        border: none;
+        width: 40px;
+        height: 40px;
+        cursor: pointer;
+        font-size: 1.2rem;
+        transition: background 0.3s ease;
+    }
+    
+    .quantity-btn:hover {
+        background: #e17055;
+    }
+    
+    .quantity-value {
+        width: 60px;
+        text-align: center;
+        font-size: 1.2rem;
+        font-weight: bold;
+        border: none;
+        background: white;
+    }
+    
+    .product-actions {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
+    
+    .product-actions .btn {
+        flex: 1;
+        font-size: 1.1rem;
+        padding: 1rem 2rem;
+    }
+    
+    .product-meta {
+        border-top: 2px solid #f1f2f6;
+        padding-top: 2rem;
+        margin-top: 2rem;
+    }
+    
+    .meta-item {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+        color: #636e72;
+    }
+    
+    .meta-label {
+        font-weight: 500;
+    }
+    
+    .meta-value {
+        font-weight: bold;
+        color: #2d3436;
+    }
+    
+    .related-products {
+        margin-top: 3rem;
+    }
+    
+    .section-title {
+        font-size: 2rem;
+        font-weight: bold;
+        color: #2d3436;
+        margin-bottom: 2rem;
+        text-align: center;
+    }
+    
+    .related-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 1.5rem;
+    }
+    
+    .related-card {
+        background: white;
+        border-radius: 15px;
+        padding: 1.5rem;
+        text-align: center;
+        box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        transition: transform 0.3s ease;
+        cursor: pointer;
+    }
+    
+    .related-card:hover {
+        transform: translateY(-5px);
+    }
+    
+    .related-emoji {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+    }
+    
+    .related-name {
+        font-weight: bold;
+        margin-bottom: 0.5rem;
+        color: #2d3436;
+    }
+    
+    .related-price {
+        color: #d63031;
+        font-weight: bold;
+        font-size: 1.1rem;
+    }
+    
+    .error-message {
+        background: #ff7675;
+        color: white;
+        padding: 2rem;
+        border-radius: 15px;
+        text-align: center;
+        margin-bottom: 2rem;
+    }
+    
+    @media (max-width: 768px) {
+        .product-detail {
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+        
+        .product-name {
+            font-size: 2rem;
+        }
+        
+        .product-actions {
+            flex-direction: column;
+        }
+        
+        .related-grid {
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="productDetail">
+    <div class="loading">Cargando detalles del producto...</div>
+</div>
+
+<div class="related-products">
+    <h2 class="section-title">Productos Relacionados</h2>
+    <div id="relatedProducts">
+        <div class="loading">Cargando productos relacionados...</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let currentProduct = null;
+    let relatedProducts = [];
+    
+    async function loadProductDetail() {
+        try {
+            const productId = window.location.pathname.split('/')[2];
+            const response = await fetch(`/api/products/${productId}/`);
+            
+            if (!response.ok) {
+                throw new Error('Producto no encontrado');
+            }
+            
+            currentProduct = await response.json();
+            renderProductDetail();
+            await loadRelatedProducts();
+        } catch (error) {
+            document.getElementById('productDetail').innerHTML = `
+                <div class="error-message">
+                    <h3>Producto no encontrado</h3>
+                    <p>El producto que buscas no existe o no está disponible.</p>
+                    <a href="/" class="btn">Volver al inicio</a>
+                </div>
+            `;
+        }
+    }
+    
+    function renderProductDetail() {
+        const container = document.getElementById('productDetail');
+        
+        const stockClass = currentProduct.stock > 10 ? 'stock-high' : 
+                          currentProduct.stock > 5 ? 'stock-medium' : 'stock-low';
+        
+        const stockText = currentProduct.stock > 0 ? 
+                         `Stock: ${currentProduct.stock} unidades` : 
+                         'Agotado';
+        
+        container.innerHTML = `
+            <div class="product-detail">
+                <div class="product-image-section">
+                    <div class="product-image-large">${getProductEmoji(currentProduct.name, currentProduct.image)}</div>
+                    <div style="text-align: center; color: #636e72;">
+                        Producto artesanal de alta calidad
+                    </div>
+                </div>
+                
+                <div class="product-info-section">
+                    <h1 class="product-name">${currentProduct.name}</h1>
+                    <div class="product-category">${currentProduct.category_name}</div>
+                    <div class="product-price">S/. ${currentProduct.price}</div>
+                    <div class="product-stock ${stockClass}">${stockText}</div>
+                    
+                    <div class="product-description">
+                        ${currentProduct.description || 'Delicioso producto artesanal preparado con los mejores ingredientes. Nuestra pastelería ofrece productos frescos y de alta calidad para disfrutar en cualquier ocasión.'}
+                    </div>
+                    
+                    <div class="quantity-selector">
+                        <label style="font-weight: bold;">Cantidad:</label>
+                        <div class="quantity-input">
+                            <button class="quantity-btn" onclick="changeQuantity(-1)">-</button>
+                            <input type="number" class="quantity-value" id="quantity" value="1" min="1" max="${currentProduct.stock}">
+                            <button class="quantity-btn" onclick="changeQuantity(1)">+</button>
+                        </div>
+                    </div>
+                    
+                    <div class="product-actions">
+                        <a href="/" class="btn btn-secondary">Seguir Comprando</a>
+                        <button class="btn" onclick="addToCart()" 
+                                ${currentProduct.stock === 0 ? 'disabled' : ''}>
+                            ${currentProduct.stock === 0 ? 'Agotado' : 'Añadir al Carrito'}
+                        </button>
+                    </div>
+                    
+                    <div class="product-meta">
+                        <div class="meta-item">
+                            <span class="meta-label">Código:</span>
+                            <span class="meta-value">#${currentProduct.id.toString().padStart(4, '0')}</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Categoría:</span>
+                            <span class="meta-value">${currentProduct.category_name}</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Disponibilidad:</span>
+                            <span class="meta-value">${currentProduct.stock > 0 ? 'En stock' : 'Agotado'}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+    
+    async function loadRelatedProducts() {
+        try {
+            const response = await fetch('/api/products/');
+            const allProducts = await response.json();
+            
+            // Filtrar productos de la misma categoría (excluyendo el actual)
+            relatedProducts = allProducts.filter(p => 
+                p.category === currentProduct.category && p.id !== currentProduct.id
+            ).slice(0, 4); // Máximo 4 productos relacionados
+            
+            renderRelatedProducts();
+        } catch (error) {
+            console.error('Error loading related products:', error);
+        }
+    }
+    
+    function renderRelatedProducts() {
+        const container = document.getElementById('relatedProducts');
+        
+        if (relatedProducts.length === 0) {
+            container.innerHTML = '<p style="text-align: center; color: #636e72;">No hay productos relacionados.</p>';
+            return;
+        }
+        
+        const productsHTML = relatedProducts.map(product => `
+            <div class="related-card" onclick="goToProduct(${product.id})">
+                <div class="related-emoji">${getProductEmoji(product.name, product.image)}</div>
+                <div class="related-name">${product.name}</div>
+                <div class="related-price">S/. ${product.price}</div>
+            </div>
+        `).join('');
+        
+        container.innerHTML = `<div class="related-grid">${productsHTML}</div>`;
+    }
+    
+    function changeQuantity(delta) {
+        const input = document.getElementById('quantity');
+        const newValue = parseInt(input.value) + delta;
+        const maxStock = currentProduct.stock;
+        
+        if (newValue >= 1 && newValue <= maxStock) {
+            input.value = newValue;
+        }
+    }
+    
+    async function addToCart() {
+        const quantity = parseInt(document.getElementById('quantity').value);
+        
+        try {
+            const response = await fetch('/api/cart/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({
+                    product_id: currentProduct.id,
+                    quantity: quantity
+                })
+            });
+            
+            if (response.ok) {
+                showNotification(`¡${quantity} ${quantity === 1 ? 'unidad' : 'unidades'} de ${currentProduct.name} añadidas al carrito!`);
+                await updateCartCount();
+                
+                // Reset quantity
+                document.getElementById('quantity').value = 1;
+            } else {
+                const error = await response.json();
+                showNotification(error.detail || 'Error al añadir al carrito', 'error');
+            }
+        } catch (error) {
+            showNotification('Error de conexión', 'error');
+        }
+    }
+    
+    function goToProduct(productId) {
+        window.location.href = `/product/${productId}/`;
+    }
+    
+    function getProductEmoji(name, productImage = null) {
+        // Si tenemos la imagen del producto desde la base de datos, usarla
+        if (productImage) {
+            return `<img src="${productImage}" alt="${name}" style="width: 60px; height: 60px; object-fit: cover; border-radius: 8px;">`;
+        }
+        
+        // Si no hay imagen, usar imagen por defecto
+        return '<img src="/static/Imagenes/Cupcake Chocolate.png" alt="Producto" style="width: 60px; height: 60px; object-fit: cover; border-radius: 8px;">';
+    }
+    
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    function showNotification(message, type = 'success') {
+        // Crear elemento de notificación
+        const notification = document.createElement('div');
+        notification.className = `notification ${type}`;
+        notification.textContent = message;
+        notification.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background: ${type === 'success' ? '#28a745' : '#dc3545'};
+            color: white;
+            border-radius: 8px;
+            z-index: 1000;
+            animation: slideIn 0.3s ease;
+        `;
+        
+        document.body.appendChild(notification);
+        
+        // Remover después de 3 segundos
+        setTimeout(() => {
+            notification.style.animation = 'slideOut 0.3s ease';
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            }, 300);
+        }, 3000);
+    }
+    
+    async function updateCartCount() {
+        try {
+            const response = await fetch('/api/cart/');
+            if (response.ok) {
+                const cart = await response.json();
+                const cartCount = document.getElementById('cart-count');
+                if (cartCount) {
+                    const totalItems = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+                    cartCount.textContent = totalItems;
+                }
+            }
+        } catch (error) {
+            console.error('Error updating cart count:', error);
+        }
+    }
+    
+    // Load product detail when page loads
+    loadProductDetail();
+</script>
+{% endblock %}
