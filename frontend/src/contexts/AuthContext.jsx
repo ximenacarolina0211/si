@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchUserInfo, loginRequest, registerRequest } from '../services/api.js';
+import { fetchUserInfo, loginRequest, registerRequest, googleAuthRequest } from '../services/api.js';
 
 const AuthContext = createContext(null);
 
@@ -21,6 +21,11 @@ export const AuthProvider = ({ children }) => {
     queryFn: fetchUserInfo,
     enabled: !!token,
     retry: false,
+    onError: () => {
+      // Si hay error al obtener el usuario, limpiar el token
+      setToken(null);
+      localStorage.removeItem('authToken');
+    },
   });
 
   const login = async (credentials) => {
@@ -38,6 +43,18 @@ export const AuthProvider = ({ children }) => {
   const register = async (userData) => {
     try {
       const response = await registerRequest(userData);
+      setToken(response.token);
+      localStorage.setItem('authToken', response.token);
+      queryClient.setQueryData(['user'], response.user);
+      return response;
+    } catch (error) {
+      throw error;
+    }
+  };
+
+  const googleAuth = async (googleToken) => {
+    try {
+      const response = await googleAuthRequest(googleToken);
       setToken(response.token);
       localStorage.setItem('authToken', response.token);
       queryClient.setQueryData(['user'], response.user);
@@ -70,6 +87,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: !!token && !!user,
     login,
     register,
+    googleAuth,
     logout,
   };
 

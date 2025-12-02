@@ -163,3 +163,13 @@ MERCADOPAGO_PUBLIC_KEY = os.environ.get('MERCADOPAGO_PUBLIC_KEY', 'APP_USR-b6f59
 MERCADOPAGO_PRODUCTION_MODE = os.environ.get('MERCADOPAGO_PRODUCTION_MODE', 'True').lower() == 'true'
 # URL base para producción (dejar vacío para auto-detectar)
 MERCADOPAGO_BASE_URL = os.environ.get('MERCADOPAGO_BASE_URL', '')
+
+# Google OAuth
+# Obtén tu CLIENT_ID desde: https://console.cloud.google.com/apis/credentials
+# Para desarrollo local, puedes usar un CLIENT_ID de prueba
+GOOGLE_OAUTH2_CLIENT_ID = os.environ.get('GOOGLE_OAUTH2_CLIENT_ID', '')
+
+# Stripe
+STRIPE_SECRET_KEY = os.environ.get('STRIPE_SECRET_KEY', '')
+STRIPE_PUBLISHABLE_KEY = os.environ.get('STRIPE_PUBLISHABLE_KEY', '')
+STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', '')

@@ -16,6 +16,18 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+// Interceptor de respuesta para manejar errores de autenticación
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      // Si hay un error 401, limpiar el token
+      localStorage.removeItem('authToken');
+    }
+    return Promise.reject(error);
+  }
+);
+
 const sanitizeId = (value) => (typeof value === 'number' ? value : Number(value));
 
 export const fetchProducts = async (params = {}) => {
@@ -93,7 +105,21 @@ export const loginRequest = async ({ username, password }) => {
 };
 
 export const fetchUserInfo = async () => {
-  const { data } = await apiClient.get('/auth/user/');
+  try {
+    const { data } = await apiClient.get('/auth/user/');
+    return data;
+  } catch (error) {
+    // Si no hay token o el token es inválido, retornar null
+    if (error.response?.status === 401) {
+      localStorage.removeItem('authToken');
+      return null;
+    }
+    throw error;
+  }
+};
+
+export const googleAuthRequest = async (token) => {
+  const { data } = await apiClient.post('/auth/google/', { token });
   return data;
 };
 
@@ -115,6 +141,12 @@ export const createPaymentPreference = async (checkoutData) => {
   return data;
 };
 
+// Stripe
+export const createStripePaymentIntent = async (checkoutData) => {
+  const { data } = await apiClient.post('/payments/stripe/create-intent/', checkoutData);
+  return data;
+};
+
 export const api = {
   fetchProducts,
   fetchProduct,
@@ -128,7 +160,9 @@ export const api = {
   registerRequest,
   loginRequest,
   fetchUserInfo,
+  googleAuthRequest,
   checkoutRequest,
   fetchOrderHistory,
   createPaymentPreference,
+  createStripePaymentIntent,
 };

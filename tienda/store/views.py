@@ -13,6 +13,9 @@ from rest_framework.views import APIView
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import IsAuthenticated
 import mercadopago
+import stripe
+from google.oauth2 import id_token
+from google.auth.transport import requests
 
 from .models import Category, Product, Order, OrderItem
 from .serializers import (
@@ -23,10 +26,12 @@ from .serializers import (
 )
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsAuthenticated]
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
 
 class ProductViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsAuthenticated]
     serializer_class = ProductSerializer
     lookup_field = 'id'
 
@@ -39,6 +44,7 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
 
 # Carrito
 class CartAPIView(APIView):
+    permission_classes = [IsAuthenticated]
     MAX_PER_ITEM = 10
 
     def _get_cart(self, request):
@@ -155,6 +161,8 @@ class CartAPIView(APIView):
 
 
 class CheckoutAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+    
     def post(self, request):
         cart = request.session.get('cart', {})
         if not cart:
@@ -234,13 +242,19 @@ class CheckoutAPIView(APIView):
 class RegisterAPIView(APIView):
     def post(self, request):
         username = request.data.get('username')
-        email = request.data.get('email')
+        email = request.data.get('email', '')
         password = request.data.get('password')
         password2 = request.data.get('password2')
 
         if not username or not password:
             return Response(
                 {'detail': 'username y password son requeridos'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if len(password) < 8:
+            return Response(
+                {'detail': 'La contraseña debe tener al menos 8 caracteres'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -256,22 +270,34 @@ class RegisterAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        user = User.objects.create_user(
-            username=username,
-            email=email,
-            password=password
-        )
+        if email and User.objects.filter(email=email).exists():
+            return Response(
+                {'detail': 'Este email ya está registrado'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
-        token, created = Token.objects.get_or_create(user=user)
+        try:
+            user = User.objects.create_user(
+                username=username,
+                email=email if email else '',
+                password=password
+            )
 
-        return Response({
-            'token': token.key,
-            'user': {
-                'id': user.id,
-                'username': user.username,
-                'email': user.email,
-            }
-        }, status=status.HTTP_201_CREATED)
+            token, created = Token.objects.get_or_create(user=user)
+
+            return Response({
+                'token': token.key,
+                'user': {
+                    'id': user.id,
+                    'username': user.username,
+                    'email': user.email or '',
+                }
+            }, status=status.HTTP_201_CREATED)
+        except Exception as e:
+            return Response(
+                {'detail': f'Error al crear usuario: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 class LoginAPIView(APIView):
@@ -316,6 +342,103 @@ class UserInfoAPIView(APIView):
         })
 
 
+class GoogleAuthAPIView(APIView):
+    def post(self, request):
+        token = request.data.get('token')
+        
+        if not token:
+            return Response(
+                {'detail': 'Token de Google es requerido'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            # Verificar el token de Google
+            # Usar el CLIENT_ID de Google OAuth
+            google_client_id = getattr(settings, 'GOOGLE_OAUTH2_CLIENT_ID', None)
+            
+            if not google_client_id:
+                return Response(
+                    {'detail': 'Google OAuth no está configurado en el servidor'},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                )
+
+            # Verificar el token con Google
+            idinfo = id_token.verify_oauth2_token(
+                token, 
+                requests.Request(), 
+                google_client_id
+            )
+
+            # Obtener información del usuario de Google
+            google_email = idinfo.get('email')
+            google_name = idinfo.get('name', '')
+            google_sub = idinfo.get('sub')  # ID único de Google
+            
+            if not google_email:
+                return Response(
+                    {'detail': 'No se pudo obtener el email de Google'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Buscar o crear usuario
+            user = None
+            
+            # Intentar buscar por email primero
+            if google_email:
+                try:
+                    user = User.objects.get(email=google_email)
+                except User.DoesNotExist:
+                    pass
+
+            # Si no existe, crear nuevo usuario
+            if not user:
+                # Generar username único basado en el email o nombre
+                base_username = google_email.split('@')[0] if google_email else google_sub[:30]
+                username = base_username
+                counter = 1
+                
+                # Asegurar que el username sea único
+                while User.objects.filter(username=username).exists():
+                    username = f"{base_username}{counter}"
+                    counter += 1
+                
+                # Crear usuario
+                user = User.objects.create_user(
+                    username=username,
+                    email=google_email,
+                    first_name=google_name.split()[0] if google_name else '',
+                    last_name=' '.join(google_name.split()[1:]) if len(google_name.split()) > 1 else '',
+                )
+                # Marcar el email como verificado (si tienes un campo para esto)
+                user.is_active = True
+                user.save()
+
+            # Crear o obtener token de autenticación
+            token_obj, created = Token.objects.get_or_create(user=user)
+
+            return Response({
+                'token': token_obj.key,
+                'user': {
+                    'id': user.id,
+                    'username': user.username,
+                    'email': user.email,
+                }
+            }, status=status.HTTP_200_OK)
+
+        except ValueError as e:
+            # Token inválido
+            return Response(
+                {'detail': f'Token de Google inválido: {str(e)}'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        except Exception as e:
+            return Response(
+                {'detail': f'Error al autenticar con Google: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
 class OrderHistoryAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -327,6 +450,8 @@ class OrderHistoryAPIView(APIView):
 
 # Mercado Pago
 class CreatePaymentPreferenceAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+    
     def post(self, request):
         cart = request.session.get('cart', {})
         if not cart:
@@ -611,6 +736,195 @@ class MercadoPagoWebhookAPIView(APIView):
                 )
 
         return Response({'status': 'ok'})
+
+
+# Stripe
+class CreateStripePaymentIntentAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+    
+    def post(self, request):
+        cart = request.session.get('cart', {})
+        if not cart:
+            return Response({'detail': 'El carrito está vacío'}, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer = CheckoutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        checkout_data = serializer.validated_data
+
+        product_ids = [int(pid) for pid in cart.keys()]
+        products = Product.objects.filter(id__in=product_ids)
+
+        if products.count() != len(product_ids):
+            missing_ids = set(product_ids) - set(p.id for p in products)
+            raise ValidationError({'detail': f'Productos no encontrados: {sorted(missing_ids)}'})
+
+        # Calcular totales
+        order_items_payload = []
+        subtotal = Decimal('0.00')
+
+        for product in products:
+            quantity = cart.get(str(product.id), 0)
+            if quantity < 1:
+                continue
+            if quantity > product.stock:
+                raise ValidationError({'detail': f'Solo hay {product.stock} unidades disponibles de {product.name}'})
+
+            line_subtotal = product.price * quantity
+            subtotal += line_subtotal
+
+            order_items_payload.append({
+                'product': product,
+                'product_name': product.name,
+                'price': product.price,
+                'quantity': quantity,
+                'subtotal': line_subtotal,
+            })
+
+        if not order_items_payload:
+            raise ValidationError({'detail': 'No se encontraron productos válidos en el carrito'})
+
+        shipping_cost = checkout_data.get('shipping_cost') or Decimal('0.00')
+        total = subtotal + shipping_cost
+
+        # Crear pedido primero
+        with transaction.atomic():
+            order = Order.objects.create(
+                user=request.user if request.user.is_authenticated else None,
+                customer_name=checkout_data['customer_name'],
+                customer_email=checkout_data.get('customer_email', ''),
+                customer_phone=checkout_data.get('customer_phone', ''),
+                shipping_address=checkout_data.get('shipping_address', ''),
+                notes=checkout_data.get('notes', ''),
+                subtotal=subtotal,
+                shipping_cost=shipping_cost,
+                total=total,
+                payment_status='pending',
+                payment_provider='stripe',
+            )
+
+            for item in order_items_payload:
+                OrderItem.objects.create(order=order, **item)
+
+        # Configurar Stripe
+        stripe_secret_key = getattr(settings, 'STRIPE_SECRET_KEY', '')
+        if not stripe_secret_key:
+            return Response(
+                {'detail': 'Stripe no está configurado en el servidor'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+        stripe.api_key = stripe_secret_key
+
+        try:
+            # Crear Payment Intent en Stripe
+            payment_intent = stripe.PaymentIntent.create(
+                amount=int(total * 100),  # Stripe usa centavos
+                currency='pen',  # Soles peruanos
+                metadata={
+                    'order_id': str(order.id),
+                    'customer_name': checkout_data['customer_name'],
+                },
+                automatic_payment_methods={
+                    'enabled': True,
+                    'allow_redirects': 'never',
+                },
+                payment_method_types=['card', 'google_pay', 'apple_pay'],
+            )
+
+            # Actualizar orden con payment intent
+            order.stripe_payment_intent_id = payment_intent.id
+            order.save(update_fields=['stripe_payment_intent_id'])
+
+            return Response({
+                'client_secret': payment_intent.client_secret,
+                'order_id': order.id,
+                'publishable_key': getattr(settings, 'STRIPE_PUBLISHABLE_KEY', ''),
+            }, status=status.HTTP_201_CREATED)
+
+        except stripe.error.StripeError as e:
+            order.delete()
+            return Response(
+                {'detail': f'Error al crear payment intent: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+        except Exception as e:
+            order.delete()
+            return Response(
+                {'detail': f'Error inesperado: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class StripeWebhookAPIView(APIView):
+    def post(self, request):
+        payload = request.body
+        sig_header = request.META.get('HTTP_STRIPE_SIGNATURE')
+        webhook_secret = getattr(settings, 'STRIPE_WEBHOOK_SECRET', '')
+
+        if not webhook_secret:
+            return Response({'detail': 'Webhook secret no configurado'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        try:
+            event = stripe.Webhook.construct_event(
+                payload, sig_header, webhook_secret
+            )
+        except ValueError:
+            return Response({'detail': 'Invalid payload'}, status=status.HTTP_400_BAD_REQUEST)
+        except stripe.error.SignatureVerificationError:
+            return Response({'detail': 'Invalid signature'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Manejar eventos de Stripe
+        if event['type'] == 'payment_intent.succeeded':
+            payment_intent = event['data']['object']
+            order_id = payment_intent['metadata'].get('order_id')
+            
+            if order_id:
+                try:
+                    order = Order.objects.get(id=int(order_id))
+                    order.payment_status = 'approved'
+                    order.stripe_payment_intent_id = payment_intent['id']
+                    
+                    # Detectar método de pago
+                    if payment_intent.get('payment_method'):
+                        pm = stripe.PaymentMethod.retrieve(payment_intent['payment_method'])
+                        if pm.type == 'card':
+                            if pm.card.wallet:
+                                if pm.card.wallet.type == 'google_pay':
+                                    order.stripe_payment_method = 'google_pay'
+                                elif pm.card.wallet.type == 'apple_pay':
+                                    order.stripe_payment_method = 'apple_pay'
+                            else:
+                                order.stripe_payment_method = 'card'
+                    
+                    order.save(update_fields=['payment_status', 'stripe_payment_intent_id', 'stripe_payment_method'])
+
+                    # Procesar stock
+                    with transaction.atomic():
+                        for item in order.items.all():
+                            product = item.product
+                            product.stock -= item.quantity
+                            product.save(update_fields=['stock'])
+
+                    # Limpiar carrito
+                    request.session['cart'] = {}
+                    request.session.modified = True
+
+                except Order.DoesNotExist:
+                    pass
+
+        elif event['type'] == 'payment_intent.payment_failed':
+            payment_intent = event['data']['object']
+            order_id = payment_intent['metadata'].get('order_id')
+            
+            if order_id:
+                try:
+                    order = Order.objects.get(id=int(order_id))
+                    order.payment_status = 'rejected'
+                    order.save(update_fields=['payment_status'])
+                except Order.DoesNotExist:
+                    pass
+
+        return Response({'status': 'success'})
 
 
 # Vistas para templates HTML

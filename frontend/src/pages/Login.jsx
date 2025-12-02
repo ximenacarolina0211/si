@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext.jsx';
 
@@ -7,8 +7,9 @@ const LoginPage = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const { login } = useAuth();
+  const { login, googleAuth } = useAuth();
   const navigate = useNavigate();
+  const googleButtonRef = useRef(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -17,9 +18,49 @@ const LoginPage = () => {
 
     try {
       await login({ username, password });
-      navigate('/');
+      navigate('/', { replace: true });
     } catch (err) {
       setError(err.response?.data?.detail || 'Error al iniciar sesión');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    // Inicializar Google Sign-In cuando el componente se monte
+    const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    
+    if (window.google && googleButtonRef.current && googleClientId) {
+      try {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: handleGoogleSignIn,
+        });
+
+        window.google.accounts.id.renderButton(
+          googleButtonRef.current,
+          {
+            theme: 'outline',
+            size: 'large',
+            width: '100%',
+            text: 'signin_with',
+            locale: 'es',
+          }
+        );
+      } catch (error) {
+        console.error('Error al inicializar Google Sign-In:', error);
+      }
+    }
+  }, []);
+
+  const handleGoogleSignIn = async (response) => {
+    try {
+      setError('');
+      setIsLoading(true);
+      await googleAuth(response.credential);
+      navigate('/');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Error al autenticar con Google');
     } finally {
       setIsLoading(false);
     }
@@ -53,10 +94,25 @@ const LoginPage = () => {
               autoComplete="current-password"
             />
           </div>
-          <button type="submit" disabled={isLoading} className="btn-primary">
-            {isLoading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
-          </button>
+          <div className="form-button-container">
+            <button type="submit" disabled={isLoading} className="btn-primary btn-auth">
+              {isLoading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
+            </button>
+          </div>
         </form>
+        
+        {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+          <>
+            <div className="auth-divider">
+              <span>o</span>
+            </div>
+
+            <div className="google-signin-container">
+              <div ref={googleButtonRef}></div>
+            </div>
+          </>
+        )}
+
         <p className="auth-link">
           ¿No tienes cuenta? <Link to="/registro">Regístrate aquí</Link>
         </p>

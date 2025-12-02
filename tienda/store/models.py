@@ -35,6 +35,17 @@ class Order(models.Model):
     total = models.DecimalField(max_digits=10, decimal_places=2)
     mercado_pago_preference_id = models.CharField(max_length=255, blank=True, null=True)
     mercado_pago_payment_id = models.CharField(max_length=255, blank=True, null=True)
+    stripe_payment_intent_id = models.CharField(max_length=255, blank=True, null=True)
+    stripe_payment_method = models.CharField(max_length=50, blank=True, null=True, choices=[
+        ('card', 'Tarjeta'),
+        ('google_pay', 'Google Pay'),
+        ('apple_pay', 'Apple Pay'),
+        ('paypal', 'PayPal'),
+    ])
+    payment_provider = models.CharField(max_length=20, default='mercado_pago', choices=[
+        ('mercado_pago', 'Mercado Pago'),
+        ('stripe', 'Stripe'),
+    ])
     payment_status = models.CharField(max_length=50, default='pending', choices=[
         ('pending', 'Pendiente'),
         ('approved', 'Aprobado'),

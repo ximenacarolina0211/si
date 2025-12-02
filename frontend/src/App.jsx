@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import './App.css'
 import { AuthProvider } from './contexts/AuthContext.jsx'
 import Layout from './components/Layout.jsx'
+import ProtectedRoute from './components/ProtectedRoute.jsx'
 import HomePage from './pages/Home.jsx'
 import CategoriesPage from './pages/Categories.jsx'
 import CategoryProductsPage from './pages/CategoryProducts.jsx'
@@ -19,18 +20,81 @@ function App() {
     <AuthProvider>
       <Routes>
         <Route element={<Layout />}>
-          <Route index element={<HomePage />} />
-          <Route path="categorias" element={<CategoriesPage />} />
-          <Route path="categorias/:categoryId" element={<CategoryProductsPage />} />
-          <Route path="producto/:productId" element={<ProductDetailPage />} />
-          <Route path="carrito" element={<CartPage />} />
-          <Route path="checkout" element={<CheckoutPage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="registro" element={<RegisterPage />} />
-          <Route path="historial" element={<OrderHistoryPage />} />
-          <Route path="orden-exitosa" element={<OrderSuccessPage />} />
-          <Route path="orden-pendiente" element={<OrderPendingPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route 
+            index 
+            element={
+              <ProtectedRoute>
+                <HomePage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="categorias" 
+            element={
+              <ProtectedRoute>
+                <CategoriesPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="categorias/:categoryId" 
+            element={
+              <ProtectedRoute>
+                <CategoryProductsPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="producto/:productId" 
+            element={
+              <ProtectedRoute>
+                <ProductDetailPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="carrito" 
+            element={
+              <ProtectedRoute>
+                <CartPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="checkout" 
+            element={
+              <ProtectedRoute>
+                <CheckoutPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="historial" 
+            element={
+              <ProtectedRoute>
+                <OrderHistoryPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="orden-exitosa" 
+            element={
+              <ProtectedRoute>
+                <OrderSuccessPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="orden-pendiente" 
+            element={
+              <ProtectedRoute>
+                <OrderPendingPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route path="*" element={<Navigate to="/login" replace />} />
         </Route>
       </Routes>
     </AuthProvider>
